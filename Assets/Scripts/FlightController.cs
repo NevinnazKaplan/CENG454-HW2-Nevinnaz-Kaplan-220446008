@@ -1,5 +1,5 @@
 // FlightController.cs
-// CENG 454 – HW1
+// CENG 454 – HW2
 // Author: Nevinnaz Kaplan | Student ID: 220446008
 
 using UnityEngine;
@@ -21,7 +21,7 @@ public class FlightController : MonoBehaviour
         if (myRb != null)
         {
             myRb.useGravity = false; // No gravity
-            myRb.freezeRotation = true; // Disable physics-based rotation so it is controlled by the user
+            myRb.freezeRotation = true; // Disable physics-based rotation
         }
     }
 
@@ -31,7 +31,7 @@ public class FlightController : MonoBehaviour
         var currentKey = Keyboard.current;
         if (currentKey == null) return;
 
-        // Checking inputs one by one (manual control instead of GetAxis)
+        // Checking inputs
         float pitchVal = 0;
         float yawVal = 0;
         float rollVal = 0;
@@ -49,17 +49,30 @@ public class FlightController : MonoBehaviour
         if (currentKey.qKey.isPressed) rollVal = 1;
         if (currentKey.eKey.isPressed) rollVal = -1;
 
-        // Thrust - thrusting with space
+        // Thrust - space
         if (currentKey.spaceKey.isPressed) moveForward = 1;
 
         // --- MOVEMENT ---
-        // Applying Time.deltaTime to the movement
-        // Rotate the aircraft on its local axes
         transform.Rotate(Vector3.right * pitchVal * turnSpeed * Time.deltaTime);
         transform.Rotate(Vector3.up * yawVal * turnSpeed * Time.deltaTime);
         transform.Rotate(Vector3.forward * rollVal * turnSpeed * Time.deltaTime);
 
-        // Move forward
         transform.Translate(Vector3.forward * moveForward * flySpeed * Time.deltaTime);
+    }
+
+    // --- HW2: LANDING LOGIC ---
+    private void OnTriggerEnter(Collider other)
+    {
+        // 1. Check for the specific Landing Runway (Success)
+        if (other.CompareTag("LandingRunway"))
+        {
+            Debug.Log("SUCCESS: Safe Landing on the Landing Runway!");
+        }
+        // 2. Check for the Danger Zone (Game Over)
+        else if (other.CompareTag("DangerZone"))
+        {
+            Debug.Log("GAME OVER: You crashed into the Red Zone!");
+        }
+        // Note: The general 'Runway' tag is ignored here, so no message will show.
     }
 }
