@@ -4,75 +4,94 @@
 
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement; // For resetting the mission on crash
 
+[RequireComponent(typeof(Rigidbody))]
 public class FlightController : MonoBehaviour
 {
-    // public
+    [Header("Flight Settings")]
     public float flySpeed = 15f;
     public float turnSpeed = 45f;
+    public float liftStrength = 5f;
+
+    [Header("Audio Settings")]
+    public AudioSource audioSource;
+    public AudioClip zoneWarningClip;
+    public AudioClip crashClip;
+    public AudioClip successClip;
 
     private Rigidbody myRb;
 
     void Start()
     {
-        // Rigidbody settings
         myRb = GetComponent<Rigidbody>();
+
+        // Auto-get the AudioSource if you forgot to drag it
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
 
         if (myRb != null)
         {
-            myRb.useGravity = false; // No gravity
-            myRb.freezeRotation = true; // Disable physics-based rotation
+            myRb.useGravity = true;
+            myRb.freezeRotation = true;
+            myRb.linearDamping = 1.5f;
+            myRb.angularDamping = 0.5f;
+            myRb.mass = 1000f;
         }
     }
 
     void Update()
     {
-        // Unity 6 Input System control
         var currentKey = Keyboard.current;
         if (currentKey == null) return;
 
-        // Checking inputs
-        float pitchVal = 0;
-        float yawVal = 0;
-        float rollVal = 0;
-        float moveForward = 0;
+        float pitchVal = 0, yawVal = 0, rollVal = 0, thrustInput = 0;
 
-        // Pitch - up down arrow
         if (currentKey.upArrowKey.isPressed) pitchVal = 1;
         if (currentKey.downArrowKey.isPressed) pitchVal = -1;
-
-        // Yaw - right left arrow
         if (currentKey.rightArrowKey.isPressed) yawVal = 1;
         if (currentKey.leftArrowKey.isPressed) yawVal = -1;
-
-        // Roll - Q E Keys
         if (currentKey.qKey.isPressed) rollVal = 1;
         if (currentKey.eKey.isPressed) rollVal = -1;
+        if (currentKey.spaceKey.isPressed) thrustInput = 1;
 
-        // Thrust - space
-        if (currentKey.spaceKey.isPressed) moveForward = 1;
-
-        // --- MOVEMENT ---
         transform.Rotate(Vector3.right * pitchVal * turnSpeed * Time.deltaTime);
         transform.Rotate(Vector3.up * yawVal * turnSpeed * Time.deltaTime);
         transform.Rotate(Vector3.forward * rollVal * turnSpeed * Time.deltaTime);
 
-        transform.Translate(Vector3.forward * moveForward * flySpeed * Time.deltaTime);
+        Vector3 forwardMove = transform.forward * thrustInput * flySpeed;
+        float verticalControl = (thrustInput > 0) ? (transform.forward.y * flySpeed) + liftStrength : myRb.linearVelocity.y;
+
+        myRb.linearVelocity = new Vector3(forwardMove.x, verticalControl, forwardMove.z);
     }
 
-    // --- HW2: LANDING LOGIC ---
     private void OnTriggerEnter(Collider other)
     {
-        // 1. Check for the specific Landing Runway (Success)
+        // Success Landing 
         if (other.CompareTag("LandingRunway"))
         {
             Debug.Log("SUCCESS: Safe Landing on the Landing Runway!");
+            if (successClip && !audioSource.isPlaying) audioSource.PlayOneShot(successClip);
         }
-        // 2. Check for the Danger Zone (Game Over)
+        // Danger Zone Entry 
         else if (other.CompareTag("DangerZone"))
         {
-            Debug.Log("GAME OVER: You crashed into the Red Zone!");
+            Debug.Log("Entered a Dangerous Zone!");
+            if (zoneWarningClip) audioSource.PlayOneShot(zoneWarningClip);
         }
-        // Note: The general 'Runway' tag is ignored here, so no message will show.
+        // Missile Hit 
+        else if (other.CompareTag("Missile"))
+        {
+            Debug.Log("GAME OVER: Missile Hit the Plane!");
+            if (crashClip) audioSource.PlayOneShot(crashClip);
+
+            // Stop movement and reset
+            flySpeed = 0;
+            Invoke("ResetMission", 2f);
+        }
+    }
+
+    void ResetMission()
+    {
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 }
